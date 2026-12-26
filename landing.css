@@ -1040,8 +1040,14 @@ h1,h2,h3,h4,h5 { color: var(--dark); line-height: 1.15; }
     padding: 0 2.4rem;
 }
 
+.land-faq__a p { margin: 0 0 0.8rem; }
+.land-faq__a p:last-child { margin-bottom: 0; }
+.land-faq__a ul { margin: 0.4rem 0 0.8rem 1.8rem; }
+.land-faq__a .faq-strong { font-weight: 600; color: inherit; }
+.land-faq__a a { color: inherit; text-decoration: underline; }
+
 .land-faq.open .land-faq__a {
-    max-height: 20rem;
+    max-height: 40rem;
     padding: 0 2.4rem 2rem;
 }
 

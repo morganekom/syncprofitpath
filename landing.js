@@ -271,11 +271,22 @@ async function loadLandingFaqs() {
     if (!container) return;
 
     try {
-        const { data, error } = await db
+        let { data, error } = await db
             .from('landing_faqs')
             .select('question, answer')
             .eq('is_active', true)
+            .eq('show_on_landing', true)
             .order('sort_order', { ascending: true });
+
+        // Safety net: if the database has not been updated yet, show the
+        // active questions as before instead of an empty section.
+        if (error) {
+            ({ data, error } = await db
+                .from('landing_faqs')
+                .select('question, answer')
+                .eq('is_active', true)
+                .order('sort_order', { ascending: true }));
+        }
 
         if (error || !data || data.length === 0) {
             container.innerHTML = '';
@@ -288,7 +299,7 @@ async function loadLandingFaqs() {
                     <span>${escapeLandHtml(faq.question)}</span>
                     <i class="uil uil-angle-down"></i>
                 </div>
-                <div class="land-faq__a">${escapeLandHtml(faq.answer)}</div>
+                <div class="land-faq__a">${formatFaqAnswer(faq.answer)}</div>
             </div>
         `).join('');
 
