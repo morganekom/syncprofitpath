@@ -862,13 +862,17 @@ function renderFaqsList() {
     initFaqDragSort();
 }
 
+const FAQ_CATEGORY_LABELS = { deposits: 'Deposits', investing: 'Investing', withdrawals: 'Withdrawals', account: 'Account & KYC' };
+
 function buildFaqCard(f) {
     const question  = escapeHtml(f.question || 'Untitled question');
     const answer    = escapeHtml(f.answer || '');
     const isActive  = f.is_active !== false;
     const cardClass = isActive ? '' : 'faq-inactive';
     const statusClass = isActive ? 'active'   : 'inactive';
-    const statusLabel = isActive ? 'Visible'  : 'Hidden';
+    const statusLabel = isActive ? 'Published' : 'Hidden';
+    const catLabel    = FAQ_CATEGORY_LABELS[f.category];
+    const onLanding   = f.show_on_landing !== false;
 
     return `
         <div class="faq-admin-card ${cardClass}" data-id="${escapeHtml(String(f.id))}" draggable="true">
@@ -879,6 +883,8 @@ function buildFaqCard(f) {
                 <span class="faq-admin-status ${statusClass}">
                     <i class="uil ${isActive ? 'uil-check' : 'uil-minus'}"></i> ${statusLabel}
                 </span>
+                <span class="faq-admin-status ${catLabel ? 'active' : 'inactive'}">Help page: ${catLabel || 'No'}</span>
+                <span class="faq-admin-status ${onLanding ? 'active' : 'inactive'}">Landing: ${onLanding ? 'Yes' : 'No'}</span>
             </div>
             <div class="faq-admin-actions">
                 <button onclick="openEditFaqModal('${escapeHtml(String(f.id))}')" aria-label="Edit FAQ">
@@ -902,6 +908,8 @@ function openAddFaqModal() {
     document.getElementById('fmQuestion').value = '';
     document.getElementById('fmAnswer').value   = '';
     document.getElementById('fmActive').checked = true;
+    document.getElementById('fmLanding').checked = true;
+    document.getElementById('fmCategory').value  = '';
     document.getElementById('fmError').textContent = '';
 
     document.getElementById('faqModal').classList.add('open');
@@ -917,6 +925,8 @@ function openEditFaqModal(id) {
     document.getElementById('fmQuestion').value = activeFaq.question || '';
     document.getElementById('fmAnswer').value   = activeFaq.answer || '';
     document.getElementById('fmActive').checked = activeFaq.is_active !== false;
+    document.getElementById('fmLanding').checked = activeFaq.show_on_landing !== false;
+    document.getElementById('fmCategory').value  = activeFaq.category || '';
     document.getElementById('fmError').textContent = '';
 
     document.getElementById('faqModal').classList.add('open');
@@ -938,9 +948,15 @@ async function saveFaq() {
     const question = document.getElementById('fmQuestion').value.trim();
     const answer   = document.getElementById('fmAnswer').value.trim();
     const isActive = document.getElementById('fmActive').checked;
+    const category = document.getElementById('fmCategory').value || null;
+    const onLanding = document.getElementById('fmLanding').checked;
 
     if (!question || !answer) {
         errorEl.textContent = 'Both question and answer are required.';
+        return;
+    }
+    if (!category && !onLanding) {
+        errorEl.textContent = 'Pick a Help page section or switch on "Also show on the landing page", otherwise this question is not shown anywhere.';
         return;
     }
 
@@ -951,6 +967,8 @@ async function saveFaq() {
         question,
         answer,
         is_active:  isActive,
+        category,
+        show_on_landing: onLanding,
         updated_at: new Date().toISOString(),
     };
 

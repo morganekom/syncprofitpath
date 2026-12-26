@@ -1192,3 +1192,20 @@
 .tm-modal-footer {
     margin-top: 0.4rem;
 }
+
+
+/* FAQ editor: formatting hint under the answer box */
+.faq-format-hint {
+    margin-top: 0.6rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-gray-light);
+}
+.faq-format-hint code {
+    background: var(--color-light);
+    border-radius: 4px;
+    padding: 0 0.4rem;
+}
+.faq-admin-body .faq-admin-status + .faq-admin-status {
+    margin-left: 0.4rem;
+}

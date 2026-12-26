@@ -448,7 +448,7 @@
                         </div>
                         <div>
                             <h2 class="settings-section-title">FAQ</h2>
-                            <p class="settings-section-desc">Manage the questions shown in the FAQ section of the landing page.</p>
+                            <p class="settings-section-desc">Manage the questions shown on the landing page and on the in-app Help &amp; FAQ page. One edit updates both.</p>
                         </div>
                         <button class="settings-action-btn" onclick="openAddFaqModal()">
                             <i class="uil uil-plus"></i> Add FAQ
@@ -1070,9 +1070,32 @@
             <div class="plans-modal-row">
                 <div class="plans-modal-field">
                     <label class="plans-modal-label" for="fmAnswer">Answer</label>
-                    <textarea id="fmAnswer" class="plans-modal-input" rows="4" placeholder="Answer shown when the question is expanded…"></textarea>
+                    <textarea id="fmAnswer" class="plans-modal-input" rows="6" placeholder="Answer shown when the question is expanded…"></textarea>
+                    <p class="faq-format-hint">Tip: wrap words in **double asterisks** for emphasis, start a line with <code>-</code> for a bullet list, and leave a blank line for a new paragraph.</p>
                 </div>
             </div>
+            <div class="plans-modal-row">
+                <div class="plans-modal-field">
+                    <label class="plans-modal-label" for="fmCategory">Help &amp; FAQ page section</label>
+                    <select id="fmCategory" class="plans-modal-input">
+                        <option value="">Not shown on the Help page</option>
+                        <option value="deposits">Deposits</option>
+                        <option value="investing">Investing</option>
+                        <option value="withdrawals">Withdrawals</option>
+                        <option value="account">Account &amp; KYC</option>
+                    </select>
+                </div>
+            </div>
+
+            <label class="settings-toggle-label" style="margin-top: 0.4rem;">
+                <div class="settings-toggle-wrap">
+                    <input type="checkbox" id="fmLanding" class="settings-toggle-input" checked>
+                    <span class="settings-toggle-track">
+                        <span class="settings-toggle-thumb"></span>
+                    </span>
+                </div>
+                <span class="settings-toggle-text">Also show on the landing page</span>
+            </label>
 
             <label class="settings-toggle-label" style="margin-top: 0.4rem;">
                 <div class="settings-toggle-wrap">
@@ -1081,7 +1104,7 @@
                         <span class="settings-toggle-thumb"></span>
                     </span>
                 </div>
-                <span class="settings-toggle-text">Visible on landing page</span>
+                <span class="settings-toggle-text">Published (switch off to hide it everywhere)</span>
             </label>
 
             <p class="plans-modal-error" id="fmError"></p>
