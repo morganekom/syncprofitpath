@@ -253,13 +253,35 @@ body {
 }
 
 .faq-item.open .faq-a {
-    max-height: 400px;
+    max-height: 60rem;
     padding: 0 1.6rem 1.4rem;
 }
 
-.faq-a strong {
+.faq-a strong,
+.faq-a .faq-strong {
     color: var(--color-dark);
     font-weight: 600;
+}
+
+.faq-a p {
+    margin: 0 0 0.8rem;
+}
+
+.faq-a p:last-child {
+    margin-bottom: 0;
+}
+
+.faq-a a {
+    color: var(--color-primary);
+    text-decoration: underline;
+}
+
+.faq-empty {
+    background: var(--color-white);
+    border-radius: var(--radius-2);
+    padding: 1.6rem;
+    font-size: 1.2rem;
+    color: var(--color-gray-light);
 }
 
 .faq-a ul {
