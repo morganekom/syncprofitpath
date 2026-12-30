@@ -233,11 +233,12 @@ async function loadStats() {
             .eq('type', 'deposit')
             .eq('status', 'completed');
 
-        // Total invested (sum of all investments)
+        // Total invested (approved investments only)
         const { data: invSum } = await db
             .from('transactions')
             .select('amount')
-            .eq('type', 'investment');
+            .eq('type', 'investment')
+            .eq('status', 'completed');
 
         overviewStats.totalUsers         = userCount  || 0;
         overviewStats.pendingDeposits    = depCount   || 0;
