@@ -66,7 +66,8 @@ async function loadStatCards() {
         const { data: investments } = await db
             .from('transactions')
             .select('amount')
-            .eq('type', 'investment');
+            .eq('type', 'investment')
+            .eq('status', 'completed');
 
         const totalInvestments = (investments || []).reduce((sum, t) => sum + parseFloat(t.amount), 0);
         setText('statTotalInvestments', '$' + formatNum(totalInvestments));
