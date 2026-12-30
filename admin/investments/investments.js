@@ -302,16 +302,33 @@ async function handleInvAction(newStatus) {
                 document.getElementById('invModal').dataset.parsedRate || '0'
             );
 
+            // Read the period currently set on the plan (e.g. "60 days")
+            const { data: plan, error: planError } = await db
+                .from('investment_plans')
+                .select('withdraw')
+                .eq('name', inv.method)
+                .eq('asset_class', inv.coin)
+                .limit(1)
+                .maybeSingle();
+
+            if (planError) throw planError;
+
+            const periodMatch = String(plan?.withdraw || '').trim().match(/^(\d+)\s*(days?)?$/i);
+            const days = periodMatch ? parseInt(periodMatch[1], 10) : 0;
+            if (!days) {
+                throw new Error('Could not read the period for this plan. In Settings, set its Maturity Period like "60 days", then approve again.');
+            }
+
             const today    = new Date();
             const endDate  = new Date(today);
-            endDate.setDate(endDate.getDate() + 30);
+            endDate.setDate(endDate.getDate() + days);
 
             const toDateStr = d => d.toISOString().split('T')[0];
 
             txUpdate.daily_rate    = parsedRate || null;
             txUpdate.start_date    = toDateStr(today);
             txUpdate.end_date      = toDateStr(endDate);
-            txUpdate.duration_days = 30;
+            txUpdate.duration_days = days;
             txUpdate.inv_active    = true;
         }
 
