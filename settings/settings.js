@@ -576,10 +576,15 @@ async function savePassword() {
     btn.disabled    = true;
 
     // Step 1: Verify the current password is correct via Supabase Auth
-    const { error: verifyError } = await db.auth.signInWithPassword({
+    // Checked on a throwaway client, so the main session keeps its 2FA verification
+    const checker = window.supabase.createClient(db.supabaseUrl, db.supabaseKey, {
+        auth: { persistSession: false, autoRefreshToken: false, storageKey: 'pw-check' },
+    });
+    const { error: verifyError } = await checker.auth.signInWithPassword({
         email:    currentUser.email,
         password: current,
     });
+    if (!verifyError) await checker.auth.signOut({ scope: 'local' });
 
     if (verifyError) {
         btn.textContent = 'Update Password';

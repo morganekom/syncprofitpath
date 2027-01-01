@@ -23,6 +23,13 @@ async function handleGoogleCallback() {
         // If an email/password user somehow lands here (e.g. after a
         // password reset), redirect them to login immediately so we
         // never accidentally create a ghost profile for them.
+        // Accounts with 2FA must enter the code before the profile can be read
+        const { data: aal } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+            window.location.replace('../login/?mfa=1');
+            return;
+        }
+
         const provider = authUser.app_metadata?.provider || '';
         if (provider !== 'google') {
             await db.auth.signOut();

@@ -34,8 +34,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.addEventListener('keydown', e => {
-        if (e.key === 'Enter') submitLogin();
+        const onCodeStep = document.getElementById('twoFAStep').style.display === 'block';
+        if (e.key === 'Enter' && !onCodeStep) submitLogin();
     });
+
+    // Sent here by Google sign-in when the account has 2FA
+    if (new URLSearchParams(location.search).get('mfa') === '1') {
+        db.auth.getSession().then(({ data: { session } }) => {
+            if (!session) return;
+            document.getElementById('savedAccounts').style.display = 'none';
+            pendingLogin = { email: session.user.email, remember: false };
+            show2FAStep(session.user.email);
+        });
+    }
 });
 
 
@@ -127,30 +138,56 @@ async function submitLogin() {
         password: password,
     });
 
-    // ── Step 2: Resolve the user profile ──
-    let user = null;
-
-    if (!authError && authData.user) {
-        // Auth succeeded — fetch full profile by auth UID
-        const { data: profile, error: profileError } = await db
-            .from('users')
-            .select('*')
-            .eq('id', authData.user.id)
-            .maybeSingle();
-
-        if (profileError || !profile) {
-            document.getElementById('loginError').textContent = 'Account not found. Please contact support.';
-            btn.innerHTML = 'Sign In <i class="uil uil-arrow-right"></i>';
-            btn.disabled  = false;
-            return;
-        }
-        user = profile;
-
-    } else {
+    if (authError || !authData.user) {
         // Supabase Auth rejected the credentials. No fallback: passwords live only in Supabase Auth.
         document.getElementById('loginError').textContent = 'Incorrect email or password. Please try again.';
         document.getElementById('loginEmail').closest('.input-wrap').classList.add('input-error');
         document.getElementById('loginPassword').closest('.input-wrap').classList.add('input-error');
+        btn.innerHTML = 'Sign In <i class="uil uil-arrow-right"></i>';
+        btn.disabled  = false;
+        return;
+    }
+
+    pendingLogin = { email, remember };
+
+    // ── 2FA CHECK ──
+    // Must happen BEFORE reading the profile: the database hides it until the code is verified.
+    const { data: aal, error: aalError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalError) {
+        document.getElementById('loginError').textContent = 'Could not check 2FA. Please try again.';
+        btn.innerHTML = 'Sign In <i class="uil uil-arrow-right"></i>';
+        btn.disabled  = false;
+        return;
+    }
+    if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+        btn.innerHTML = 'Sign In <i class="uil uil-arrow-right"></i>';
+        btn.disabled  = false;
+        show2FAStep(email);
+        return;
+    }
+
+    await finishLogin(authData.user.id);
+}
+
+
+// ================================================================
+// FINISH LOGIN (after password, and after 2FA if enabled)
+// ================================================================
+
+let pendingLogin = { email: '', remember: false };
+
+async function finishLogin(userId) {
+    const btn = document.getElementById('loginBtn');
+
+    const { data: user, error: profileError } = await db
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+
+    if (profileError || !user) {
+        backToLogin(false);
+        document.getElementById('loginError').textContent = 'Account not found. Please contact support.';
         btn.innerHTML = 'Sign In <i class="uil uil-arrow-right"></i>';
         btn.disabled  = false;
         return;
@@ -162,6 +199,7 @@ async function submitLogin() {
         .update({ last_login: new Date().toISOString() })
         .eq('id', user.id);
 
+    const { email, remember } = pendingLogin;
     if (remember) {
         localStorage.setItem('rememberedEmail', email);
         const remembered = JSON.parse(localStorage.getItem('rememberedAccounts') || '[]');
@@ -175,19 +213,6 @@ async function submitLogin() {
     }
 
     btn.innerHTML = 'Welcome back! Redirecting...';
-
-    // ── 2FA CHECK ──
-    // If user has TOTP enabled, show the code step instead of redirecting
-    if (user.totp_enabled && user.totp_secret) {
-        // Stash user temporarily — only complete session after code verified
-        sessionStorage.setItem('pendingUser', JSON.stringify(user));
-        btn.innerHTML = 'Sign In <i class="uil uil-arrow-right"></i>';
-        btn.disabled  = false;
-        show2FAStep(user.email);
-        return;
-    }
-
-    // No 2FA — save session and redirect
     saveSession(user);
 
     // ── ROLE-BASED REDIRECT ──
@@ -297,45 +322,30 @@ async function submitTOTP() {
         return;
     }
 
-    const user = JSON.parse(sessionStorage.getItem('pendingUser') || 'null');
-    if (!user || !user.totp_secret) {
-        errorEl.textContent = 'Session expired. Please sign in again.';
-        backToLogin();
-        return;
-    }
-
     btn.innerHTML = 'Verifying... <i class="uil uil-spinner spin"></i>';
     btn.disabled  = true;
 
-    const totp  = new OTPAuth.TOTP({
-        algorithm: 'SHA1',
-        digits:    6,
-        period:    30,
-        secret:    OTPAuth.Secret.fromBase32(user.totp_secret),
-    });
-    const delta = totp.validate({ token: code, window: 1 });
+    const { data: factors, error: listError } = await db.auth.mfa.listFactors();
+    const factor = factors?.totp?.find(f => f.status === 'verified');
 
-    if (delta === null) {
-        errorEl.textContent = 'Incorrect code. Check your app and try again — codes refresh every 30 seconds.';
+    const { error } = (listError || !factor)
+        ? { error: listError || new Error('No 2FA factor') }
+        : await db.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+
+    if (error) {
+        errorEl.textContent = 'Could not verify that code. Try the newest code, or sign in again.';
         btn.innerHTML = 'Verify <i class="uil uil-arrow-right"></i>';
         btn.disabled  = false;
         return;
     }
 
-    // Code correct — complete login
-    sessionStorage.removeItem('pendingUser');
-
-    await db.from('users').update({ last_login: new Date().toISOString() }).eq('id', user.id);
-    saveSession(user);
-
+    const { data: { user } } = await db.auth.getUser();
     btn.innerHTML = 'Verified! Redirecting...';
-    setTimeout(() => {
-        window.location.href = user.role === 'admin' ? '../../admin/' : '../../dashboard/';
-    }, 600);
+    await finishLogin(user.id);
 }
 
-function backToLogin() {
-    sessionStorage.removeItem('pendingUser');
+function backToLogin(signOut = true) {
+    if (signOut) db.auth.signOut({ scope: 'local' });
     document.getElementById('twoFAStep').style.display  = 'none';
     document.getElementById('manualForm').style.display = 'block';
     document.getElementById('totpCode').value           = '';
