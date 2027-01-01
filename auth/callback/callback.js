@@ -64,6 +64,7 @@ async function handleGoogleCallback() {
         const { data: newUser, error: insertError } = await db
             .from('users')
             .insert([{
+                id:               authUser.id,
                 first_name:       firstName,
                 last_name:        lastName,
                 full_name:        fullName,
