@@ -86,10 +86,7 @@ async function fetchReferralStats() {
     if (typeof db === 'undefined') return;
 
     try {
-        const { data, error } = await db
-            .from('users')
-            .select('id, full_name, first_name, last_name, created_at, balance')
-            .eq('referral_code', referralCode);
+        const { data, error } = await db.rpc('my_referrals', { p_code: referralCode });
 
         if (error || !data) return;
 
@@ -97,14 +94,14 @@ async function fetchReferralStats() {
 
         // Stats
         referralStats.total = data.length;
-        referralStats.pending = data.filter(u => (u.balance || 0) === 0).length;
+        referralStats.pending = data.filter(u => !u.funded).length;
         // Bonus amount from site_settings (falls back to $10)
         let bonusAmount = 10;
         try {
             const { data: sd } = await db.from('site_settings').select('referral_bonus').eq('id', 1).single();
             if (sd) bonusAmount = parseFloat(sd.referral_bonus) || 10;
         } catch (e) {}
-        const activeCount = data.filter(u => (u.balance || 0) > 0).length;
+        const activeCount = data.filter(u => u.funded).length;
         referralStats.earnings = activeCount * bonusAmount;
 
     } catch (err) {
@@ -149,7 +146,7 @@ function renderHistory() {
 
     referralHistory.forEach(user => {
         const initials = getInitials(user);
-        const isActive = (user.balance || 0) > 0;
+        const isActive = !!user.funded;
         const date = formatDate(user.created_at);
 
         const li = document.createElement('li');
