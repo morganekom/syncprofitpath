@@ -402,6 +402,10 @@ async function sendBroadcastEmails() {
 
     let sent = 0, failed = 0;
 
+    const { data: { session } } = await db.auth.getSession();
+    const accessToken = session && session.access_token;
+    if (!accessToken) { setEmailFeedback('Session expired. Please log in again.', 'error'); sendBtn.disabled = false; return; }
+
     for (const user of recipients) {
         setEmailFeedback(`Sending… ${sent + failed + 1} / ${recipients.length}`, 'info');
         try {
@@ -412,7 +416,7 @@ async function sendBroadcastEmails() {
                     headers: {
                         'Content-Type':  'application/json',
                         'apikey':        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN5cWR3b3R0enJocGNsbnZ6ZG16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2MzQyMzAsImV4cCI6MjA5MzIxMDIzMH0.YCVOAparA-_MxBrn-O_pXdZgdeFpPXGUeWdu1TkeMz0',
-                        'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN5cWR3b3R0enJocGNsbnZ6ZG16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2MzQyMzAsImV4cCI6MjA5MzIxMDIzMH0.YCVOAparA-_MxBrn-O_pXdZgdeFpPXGUeWdu1TkeMz0',
+                        'Authorization': `Bearer ${accessToken}`,
                     },
                     body: JSON.stringify({ to: user.email, name: user.full_name || 'User', subject, body, imageUrls }),
                 }
