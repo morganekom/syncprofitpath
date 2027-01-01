@@ -1341,34 +1341,12 @@ async function confirmTopUp() {
         const newAmount = _topUpInv.amount + amount;
         const topupRef  = 'TOP-' + Date.now().toString(36).toUpperCase();
 
-        // 2. Update the investment transaction amount
-        const { error: updateErr } = await db
-            .from('transactions')
-            .update({ amount: newAmount })
-            .eq('id', _topUpInv.id)
-            .eq('user_id', currentUser.id);
-
-        if (updateErr) throw updateErr;
-
-        // 3. Deduct from user balance
-        const { error: balUpdateErr } = await db
-            .from('users')
-            .update({ balance: available - amount })
-            .eq('id', currentUser.id);
-
-        if (balUpdateErr) throw balUpdateErr;
-
-        // 4. Insert audit trail transaction
-        await db.from('transactions').insert([{
-            user_id:   currentUser.id,
-            type:      'topup',
-            amount,
-            coin:      _topUpInv.coin,
-            status:    'completed',
-            note:      `Top-up on ${_topUpInv.plan} (Ref: ${_topUpInv.reference})`,
-            method:    _topUpInv.plan,
-            reference: topupRef,
-        }]);
+        // 2. Server-side top-up: validates ownership and balance, then moves the money atomically
+        const { error: topupErr } = await db.rpc('topup_investment', {
+            p_tx_id:  _topUpInv.id,
+            p_amount: amount,
+        });
+        if (topupErr) throw topupErr;
 
         // 5. Show success
         document.getElementById('topupFooter').style.display = 'none';
