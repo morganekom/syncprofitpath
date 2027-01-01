@@ -192,7 +192,10 @@ if (greetingEl) {
 // ========================= LOGOUT =========================
 // Called by logout button on all pages
 // Clears session but keeps theme preference and remembered accounts
-function logout() {
+async function logout() {
+    // End this session on the server too, so it leaves the Sessions list
+    try { await db.auth.signOut({ scope: 'local' }); } catch (e) { console.warn(e); }
+
     const theme      = localStorage.getItem('currrentTheme');
     const remembered = localStorage.getItem('rememberedAccounts');
     const remEmail   = localStorage.getItem('rememberedEmail');

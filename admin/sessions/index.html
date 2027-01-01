@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script>
+        /* Keep the page hidden until auth.js has verified the session, so users never see a half-loaded layout. */
+        document.documentElement.style.visibility = 'hidden';
+        setTimeout(function () { document.documentElement.style.visibility = ''; }, 8000); /* failsafe */
+    </script>
+    <!-- THIS GOES FIRST -->
+    <script>
+        (function () {
+            var saved = localStorage.getItem('currrentTheme');
+            var isDark = saved === 'dark-theme'
+                || (saved === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            if (isDark) {
+                document.documentElement.classList.add('dark-theme');
+                document.body && document.body.classList.add('dark-theme');
+            }
+        })();
+    </script>
+        <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Sessions</title>
+    <link rel="icon" type="image/png" href="../../assets/favicon.png">
+    <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
+    <link rel="stylesheet" href="../../style.css">
+    <link rel="stylesheet" href="../admin.css">
+    <style>
+        /* Anti-FOUC: applied instantly before external CSS loads */
+        html { background: #f0eff5; }
+        html.dark-theme { background: #0d242c; }
+        @media (min-width: 1024px) {
+            body { display: grid; grid-template-columns: 17rem minmax(0, 1fr); }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!--==================== NAVBAR ====================-->
+    <nav>
+        <div class="container nav_container">
+            <button class="nav_menu-btn nav_menu-btn--mobile"><i class="uil uil-bars"></i></button>
+            <a href="../" class="nav_logo">
+                <img src="../../assets/logo.png" alt="Logo">
+            </a>
+            <div class="nav_search">
+                <i class="uil uil-search"></i>
+                <input type="search" id="adminSearch" placeholder="Search users, transactions…">
+            </div>
+            <div class="nav_profile-wrapper">
+                <div class="nav_bell-wrap" id="navBellWrap">
+                    <button class="nav_bell-btn" id="navBellBtn" onclick="toggleNotifDropdown(event)" aria-label="Notifications">
+                        <i class="uil uil-bell"></i>
+                        <span class="nav_bell-badge" id="navBellBadge" style="display:none;">0</span>
+                    </button>
+                    <div class="notif-dropdown" id="notifDropdown">
+                        <div class="notif-dropdown-header">
+                            <span>Notifications</span>
+                            <button class="notif-mark-read" onclick="markAllRead()">Mark all read</button>
+                        </div>
+                        <div class="notif-dropdown-list" id="notifDropdownList">
+                            <div class="notif-loading"><i class="uil uil-spinner-alt spin"></i></div>
+                        </div>
+                        <a class="notif-see-all" href="../../admin/notifications/">See all notifications</a>
+                    </div>
+                </div>
+                <div class="nav_profile">
+                    <div class="nav_profile-photo">
+                        <img src="../../assets/profile-1.jpg" alt="Admin">
+                    </div>
+                    <h5 id="navName">Admin</h5>
+                    <span class="admin-badge">Admin</span>
+                </div>
+                <button class="nav_menu-btn nav_menu-btn--desktop"><i class="uil uil-bars"></i></button>
+            </div>
+        </div>
+    </nav>
+
+
+    <!--==================== SIDEBAR ====================-->
+    <menu class="sidebar">
+        <a href="../">
+            <i class="uil uil-create-dashboard"></i>
+            <h5>Overview</h5>
+        </a>
+        <a href="../user/">
+            <i class="uil uil-users-alt"></i>
+            <h5>Users</h5>
+        </a>
+        <a href="../deposit/">
+            <i class="uil uil-arrow-circle-down"></i>
+            <h5>Deposits</h5>
+        </a>
+        <a href="../withdrawals/">
+            <i class="uil uil-arrow-circle-up"></i>
+            <h5>Withdrawals</h5>
+        </a>
+        <a href="../investments/">
+            <i class="uil uil-diamond"></i>
+            <h5>Investments</h5>
+        </a>
+        <a href="../kyc/">
+            <i class="uil uil-shield-check"></i>
+            <h5>KYC</h5>
+        </a>
+        <a href="./" class="active">
+            <i class="uil uil-desktop"></i>
+            <h5>Sessions</h5>
+        </a>
+        <a href="../settings/">
+            <i class="uil uil-setting"></i>
+            <h5>Settings</h5>
+        </a>
+        <a href="../chat/">
+            <i class="uil uil-comments-alt"></i>
+            <h5>Messages</h5>
+        </a>
+        <div class="sidebar-divider"></div>
+        <a href="../../dashboard/" class="sidebar-user-link">
+            <i class="uil uil-exit"></i>
+            <h5>User View</h5>
+        </a>
+        <button class="sidebar_close-btn">
+            <i class="uil uil-multiply"></i>
+        </button>
+        <button class="sidebar_logout-btn" onclick="logout()">
+            <i class="uil uil-sign-out-alt"></i>
+            <h5>Logout</h5>
+        </button>
+    </menu>
+
+
+    <!--==================== MAIN ====================-->
+    <main class="admin-main">
+        <header class="admin-header">
+            <div>
+                <h1>Login Sessions</h1>
+                <p class="admin-subtitle">Where accounts are signed in. Tap an account to see its devices.</p>
+            </div>
+            <button class="refresh-btn" onclick="loadSessions()"><i class="uil uil-refresh"></i> Refresh</button>
+        </header>
+        <p id="sessSummary">Loading…</p>
+        <p><input type="search" id="sessSearch" placeholder="Search name or email" oninput="renderSessions()"
+            style="width:100%;padding:.8rem;border-radius:.6rem;border:1px solid #8884;background:transparent;color:inherit"></p>
+        <p><button class="refresh-btn" onclick="endSessions(null, null, 'Sign out EVERY account on every device, except this one?')">Remove all sessions</button></p>
+        <div id="sessList"></div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../../supabase.js"></script>
+    <script src="../../auth.js"></script>
+    <script src="../../main.js"></script>
+    <script src="../admin.js"></script>
+    <script src="sessions.js"></script>
+</body>
+
+</html>
