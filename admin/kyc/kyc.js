@@ -354,4 +354,5 @@ async function setKycDoc(imgId, linkId, labelId, url, label) {
     img.src            = data.signedUrl;
     link.href          = data.signedUrl;
     link.style.display = 'block';
+    if (lbl) lbl.textContent = label + " · secure link";
 }
