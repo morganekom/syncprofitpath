@@ -327,19 +327,31 @@ async function handleKycAction(newStatus) {
 // HELPERS
 // ================================================================
 
-function setKycDoc(imgId, linkId, labelId, url, label) {
+async function setKycDoc(imgId, linkId, labelId, url, label) {
     const img  = document.getElementById(imgId);
     const link = document.getElementById(linkId);
     const lbl  = document.getElementById(labelId);
 
     if (lbl) lbl.textContent = label;
 
-    if (url) {
-        img.src            = url;
-        link.href          = url;
-        link.style.display = 'block';
-    } else {
-        img.src            = '';
-        link.style.display = 'none';
+    // Clear the previous user's document first
+    img.removeAttribute('src');
+    link.removeAttribute('href');
+    link.style.display = 'none';
+    img.dataset.want = url || '';
+    if (!url) return;
+
+    // The bucket is private, so ask for a temporary link (valid 10 minutes)
+    const path = decodeURIComponent((url.split('/kyc-documents/')[1] || '').split('?')[0]);
+    const { data, error } = await db.storage.from('kyc-documents').createSignedUrl(path, 600);
+
+    if (img.dataset.want !== url) return; // another user was opened meanwhile
+
+    if (error || !data?.signedUrl) {
+        if (lbl) lbl.textContent = label + ' (could not load, please sign in again)';
+        return;
     }
+    img.src            = data.signedUrl;
+    link.href          = data.signedUrl;
+    link.style.display = 'block';
 }
