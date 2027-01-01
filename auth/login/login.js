@@ -147,41 +147,13 @@ async function submitLogin() {
         user = profile;
 
     } else {
-        // ── Fallback: check legacy users.password column ──
-        // Catches email users who existed before the Auth migration.
-        // If their plaintext password matches, log them in and silently
-        // migrate them to Supabase Auth so this never triggers again.
-        const { data: legacyUser } = await db
-            .from('users')
-            .select('*')
-            .eq('email', email.toLowerCase())
-            .eq('password', password)
-            .maybeSingle();
-
-        if (!legacyUser) {
-            // Neither Auth nor legacy password matched
-            document.getElementById('loginError').textContent = 'Incorrect email or password. Please try again.';
-            document.getElementById('loginEmail').closest('.input-wrap').classList.add('input-error');
-            document.getElementById('loginPassword').closest('.input-wrap').classList.add('input-error');
-            btn.innerHTML = 'Sign In <i class="uil uil-arrow-right"></i>';
-            btn.disabled  = false;
-            return;
-        }
-
-        // Legacy match — fire-and-forget migration to Supabase Auth.
-        // Uses the migrate-password Edge Function (service role server-side).
-        // If it fails, user just goes through fallback again next login.
-        fetch('https://syqdwottzrhpclnvzdmz.supabase.co/functions/v1/migrate-password', {
-            method:  'POST',
-            headers: {
-                'Content-Type':  'application/json',
-                'apikey':        SUPABASE_ANON_KEY,
-                'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-            },
-            body: JSON.stringify({ userId: legacyUser.id, password }),
-        }).catch(e => console.warn('Silent migration failed — will retry on next login.', e.message));
-
-        user = legacyUser;
+        // Supabase Auth rejected the credentials. No fallback: passwords live only in Supabase Auth.
+        document.getElementById('loginError').textContent = 'Incorrect email or password. Please try again.';
+        document.getElementById('loginEmail').closest('.input-wrap').classList.add('input-error');
+        document.getElementById('loginPassword').closest('.input-wrap').classList.add('input-error');
+        btn.innerHTML = 'Sign In <i class="uil uil-arrow-right"></i>';
+        btn.disabled  = false;
+        return;
     }
 
     // Update last login timestamp
