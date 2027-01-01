@@ -487,6 +487,7 @@ const ADMIN_COIN_ICONS = {
     bnb:  { symbol: 'B', bg: '#f3ba2f22', color: '#f3ba2f', label: 'BNB'      },
     sol:  { symbol: '◎', bg: '#9945ff22', color: '#9945ff', label: 'Solana'   },
     ltc:  { symbol: 'Ł', bg: '#bfbbbb22', color: '#bfbbbb', label: 'Litecoin' },
+    xrp:  { symbol: '✕', bg: '#23292f22', color: '#23292f', label: 'XRP'      },
     doge: { symbol: 'Ð', bg: '#c2a63322', color: '#c2a633', label: 'Dogecoin' },
     xrp:  { symbol: '✕', bg: '#00aae422', color: '#00aae4', label: 'XRP'      },
 };

@@ -616,67 +616,73 @@ async function savePassword() {
 // Enabled flag stored in column: totp_enabled (boolean)
 // ================================================================
 
-let _pendingTotpSecret = null;   // holds secret during setup, cleared after
+let _pendingTotpSecret = null;   // setup key shown during enrolment, cleared after
+let _pendingFactorId   = null;   // unverified Supabase MFA factor during enrolment
 
-function init2FAState() {
-    const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
-    const enabled = currentUser.totp_enabled === true || currentUser.totp_enabled === 'true';
+async function getVerifiedFactor() {
+    const { data } = await db.auth.mfa.listFactors();
+    return (data && data.totp && data.totp[0]) || null;
+}
+
+async function init2FAState() {
+    let enabled = false;
+    try { enabled = !!(await getVerifiedFactor()); } catch (e) {}
     document.getElementById('twoFA-off').style.display   = enabled ? 'none'  : 'block';
     document.getElementById('twoFA-on').style.display    = enabled ? 'block' : 'none';
     document.getElementById('twoFA-setup').style.display = 'none';
+
+    // Admins are sent here to finish 2FA before they can use the admin panel
+    if (!enabled && new URLSearchParams(window.location.search).get('setup2fa') === '1') {
+        const securityTab = document.querySelector('[data-tab="security"]');
+        if (securityTab) securityTab.click();
+        start2FASetup();
+    }
+}
+
+async function clearUnverifiedFactors() {
+    const { data } = await db.auth.mfa.listFactors();
+    const stale = (data && data.all || []).filter(f => f.status === 'unverified');
+    for (const f of stale) { await db.auth.mfa.unenroll({ factorId: f.id }); }
 }
 
 async function start2FASetup() {
     const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
     if (!currentUser.id) {
-        alert('Session error — please refresh and try again.');
+        alert('Session error. Please refresh and try again.');
         return;
     }
 
-    // Check CDN libraries loaded
-    if (typeof OTPAuth === 'undefined') {
-        alert('Required library failed to load. Please check your internet connection and refresh the page.');
+    await clearUnverifiedFactors();
+    const { data, error } = await db.auth.mfa.enroll({
+        factorType:   'totp',
+        issuer:       'SyncProfitPath',
+        friendlyName: 'Authenticator ' + Date.now(),
+    });
+    if (error || !data) {
+        alert('Could not start 2FA setup. Please refresh and try again.');
         return;
     }
 
-    // Generate a random 20-byte base32 secret
-    const array  = new Uint8Array(20);
-    crypto.getRandomValues(array);
-    const base32 = uint8ToBase32(array);
-    _pendingTotpSecret = base32;
+    _pendingFactorId   = data.id;
+    _pendingTotpSecret = data.totp.secret;
 
-    // Display formatted key (groups of 4 for readability)
-    const formatted = base32.match(/.{1,4}/g).join(' ');
-    document.getElementById('twoFAKeyDisplay').textContent = formatted;
+    document.getElementById('twoFAKeyDisplay').textContent = data.totp.secret.match(/.{1,4}/g).join(' ');
 
-    // Switch to setup state first so user sees something immediately
     document.getElementById('twoFA-off').style.display   = 'none';
     document.getElementById('twoFA-setup').style.display = 'block';
     document.getElementById('twoFAConfirmCode').value    = '';
     document.getElementById('twoFASetupError').textContent = '';
 
-    // Build otpauth:// URI for QR code
-    const totp = new OTPAuth.TOTP({
-        issuer:    'SyncProfitPath',
-        label:     currentUser.email || 'user',
-        algorithm: 'SHA1',
-        digits:    6,
-        period:    30,
-        secret:    OTPAuth.Secret.fromBase32(base32),
-    });
-    const uri = totp.toString();
-
-    // Render QR code onto canvas
     try {
         if (typeof QRCode !== 'undefined') {
             const canvas = document.getElementById('twoFAQrCanvas');
-            await QRCode.toCanvas(canvas, uri, {
+            canvas.style.display = '';
+            await QRCode.toCanvas(canvas, data.totp.uri, {
                 width:  220,
                 margin: 2,
                 color:  { dark: '#27282f', light: '#ffffff' }
             });
         } else {
-            // QRCode library failed — hide canvas, user can still use the key
             document.getElementById('twoFAQrCanvas').style.display = 'none';
         }
     } catch (err) {
@@ -685,8 +691,10 @@ async function start2FASetup() {
     }
 }
 
-function cancel2FASetup() {
+async function cancel2FASetup() {
     _pendingTotpSecret = null;
+    try { await clearUnverifiedFactors(); } catch (e) {}
+    _pendingFactorId = null;
     document.getElementById('twoFA-setup').style.display = 'none';
     document.getElementById('twoFA-off').style.display   = 'block';
 }
@@ -700,44 +708,26 @@ async function verify2FASetup() {
         errorEl.textContent = 'Please enter the 6-digit code from your app.';
         return;
     }
-
-    if (!_pendingTotpSecret) {
+    if (!_pendingFactorId) {
         errorEl.textContent = 'Setup session expired. Please start again.';
         cancel2FASetup();
         return;
     }
 
-    const totp = new OTPAuth.TOTP({
-        algorithm: 'SHA1',
-        digits:    6,
-        period:    30,
-        secret:    OTPAuth.Secret.fromBase32(_pendingTotpSecret),
-    });
-
-    const delta = totp.validate({ token: code, window: 1 });
-
-    if (delta === null) {
+    const { data: ch, error: chErr } = await db.auth.mfa.challenge({ factorId: _pendingFactorId });
+    const { error: vErr } = chErr ? { error: chErr } : await db.auth.mfa.verify({ factorId: _pendingFactorId, challengeId: ch.id, code });
+    if (vErr) {
         errorEl.textContent = 'Code is incorrect or has expired. Check your app and try again.';
         return;
     }
 
-    // Code verified — save secret and enabled flag to Supabase
+    // Verified: this session is now aal2. Mirror the flag for display only (Supabase enforces it).
     const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
-    const { error } = await db
-        .from('users')
-        .update({ totp_secret: _pendingTotpSecret, totp_enabled: true })
-        .eq('id', currentUser.id);
-
-    if (error) {
-        errorEl.textContent = 'Failed to save. Please try again.';
-        return;
-    }
-
-    // Update local session
-    currentUser.totp_secret  = _pendingTotpSecret;
+    await db.from('users').update({ totp_enabled: true }).eq('id', currentUser.id);
     currentUser.totp_enabled = true;
     localStorage.setItem('currentUser', JSON.stringify(currentUser));
     _pendingTotpSecret = null;
+    _pendingFactorId   = null;
 
     document.getElementById('twoFA-setup').style.display = 'none';
     document.getElementById('twoFA-on').style.display    = 'block';
@@ -746,15 +736,14 @@ async function verify2FASetup() {
 async function disable2FA() {
     if (!confirm('Are you sure you want to disable two-factor authentication? This will make your account less secure.')) return;
 
+    const factor = await getVerifiedFactor();
+    if (factor) {
+        const { error } = await db.auth.mfa.unenroll({ factorId: factor.id });
+        if (error) { alert('Failed to disable 2FA. Please try again.'); return; }
+    }
+
     const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
-    const { error } = await db
-        .from('users')
-        .update({ totp_secret: null, totp_enabled: false })
-        .eq('id', currentUser.id);
-
-    if (error) { alert('Failed to disable 2FA. Please try again.'); return; }
-
-    currentUser.totp_secret  = null;
+    await db.from('users').update({ totp_enabled: false }).eq('id', currentUser.id);
     currentUser.totp_enabled = false;
     localStorage.setItem('currentUser', JSON.stringify(currentUser));
 
@@ -952,7 +941,7 @@ async function saveBankDetails() {
 
 const COIN_NAMES = {
     btc: 'Bitcoin', eth: 'Ethereum', usdt: 'Tether',
-    bnb: 'BNB', sol: 'Solana', ltc: 'Litecoin'
+    bnb: 'BNB', sol: 'Solana', ltc: 'Litecoin', xrp: 'XRP'
 };
 
 function updateCoinName() { }  // reserved for future use

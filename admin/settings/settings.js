@@ -117,7 +117,7 @@ function populateDepositLockedView(s) {
     setText('lockedWalletBtc',   s.wallet_btc   || '—');
     setText('lockedWalletEth',   s.wallet_eth   || '—');
     setText('lockedWalletUsdt',  s.wallet_usdt  || '—');
-    setText('lockedWalletUsdc',  s.wallet_usdc  || '—');
+    setText('lockedWalletXrp',   s.wallet_xrp   || '—');
     setText('lockedWalletSol',   s.wallet_sol   || '—');
     setText('lockedWalletLtc',   s.wallet_ltc   || '—');
 }
@@ -339,7 +339,7 @@ function openDepositEditModal() {
     document.getElementById('dmWalletBtc').value   = s.wallet_btc   ?? '';
     document.getElementById('dmWalletEth').value   = s.wallet_eth   ?? '';
     document.getElementById('dmWalletUsdt').value  = s.wallet_usdt  ?? '';
-    document.getElementById('dmWalletUsdc').value  = s.wallet_usdc  ?? '';
+    document.getElementById('dmWalletXrp').value   = s.wallet_xrp   ?? '';
     document.getElementById('dmWalletSol').value   = s.wallet_sol   ?? '';
     document.getElementById('dmWalletLtc').value   = s.wallet_ltc   ?? '';
     document.getElementById('dmError').textContent = '';
@@ -370,7 +370,7 @@ function requestDepositSave() {
     document.getElementById('confirmWalletBtc').textContent    = document.getElementById('dmWalletBtc').value.trim()  || '—';
     document.getElementById('confirmWalletEth').textContent    = document.getElementById('dmWalletEth').value.trim()  || '—';
     document.getElementById('confirmWalletUsdt').textContent   = document.getElementById('dmWalletUsdt').value.trim() || '—';
-    document.getElementById('confirmWalletUsdc').textContent   = document.getElementById('dmWalletUsdc').value.trim() || '—';
+    document.getElementById('confirmWalletXrp').textContent    = document.getElementById('dmWalletXrp').value.trim() || '—';
     document.getElementById('confirmWalletSol').textContent    = document.getElementById('dmWalletSol').value.trim()  || '—';
     document.getElementById('confirmWalletLtc').textContent    = document.getElementById('dmWalletLtc').value.trim()  || '—';
 
@@ -400,7 +400,7 @@ async function confirmDepositSave() {
         wallet_btc:   document.getElementById('dmWalletBtc').value.trim()  || null,
         wallet_eth:   document.getElementById('dmWalletEth').value.trim()  || null,
         wallet_usdt:  document.getElementById('dmWalletUsdt').value.trim() || null,
-        wallet_usdc:  document.getElementById('dmWalletUsdc').value.trim() || null,
+        wallet_xrp:   document.getElementById('dmWalletXrp').value.trim() || null,
         wallet_sol:   document.getElementById('dmWalletSol').value.trim()  || null,
         wallet_ltc:   document.getElementById('dmWalletLtc').value.trim()  || null,
         updated_at:   new Date().toISOString(),

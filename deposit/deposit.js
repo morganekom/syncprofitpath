@@ -20,7 +20,7 @@ const WALLET_META = {
     btc:  { name: 'Bitcoin',  ticker: 'BTC',  icon: '₿', color: '#f7931a', bg: '#f7931a18', network: null },
     eth:  { name: 'Ethereum', ticker: 'ETH',  icon: 'Ξ', color: '#627eea', bg: '#627eea18', network: 'ERC-20 network only' },
     usdt: { name: 'Tether',   ticker: 'USDT', icon: '₮', color: '#26a17b', bg: '#26a17b18', network: 'TRC-20 (Tron) network only' },
-    usdc: { name: 'USDC',     ticker: 'USDC', icon: 'Ⓤ', color: '#2775ca', bg: '#2775ca18', network: 'TRC-20 (Tron) network only' },
+    xrp:  { name: 'XRP',      ticker: 'XRP',  icon: '✕', color: '#23292f', bg: '#23292f18', network: 'XRP Ledger (XRPL) network only' },
     sol:  { name: 'Solana',   ticker: 'SOL',  icon: '◎', color: '#9945ff', bg: '#9945ff18', network: 'Solana network only' },
     ltc:  { name: 'Litecoin', ticker: 'LTC',  icon: 'Ł', color: '#888888', bg: '#bfbbbb18', network: null },
 };
@@ -32,7 +32,7 @@ async function loadSiteSettings() {
     try {
         const { data, error } = await db
             .from('site_settings')
-            .select('wallet_btc, wallet_eth, wallet_usdt, wallet_usdc, wallet_sol, wallet_ltc, deposit_min')
+            .select('wallet_btc, wallet_eth, wallet_usdt, wallet_xrp, wallet_sol, wallet_ltc, deposit_min')
             .eq('id', 1)
             .single();
 
@@ -44,7 +44,7 @@ async function loadSiteSettings() {
             btc:  { ...WALLET_META.btc,  address: data.wallet_btc  || '' },
             eth:  { ...WALLET_META.eth,  address: data.wallet_eth  || '' },
             usdt: { ...WALLET_META.usdt, address: data.wallet_usdt || '' },
-            usdc: { ...WALLET_META.usdc, address: data.wallet_usdc || '' },
+            xrp:  { ...WALLET_META.xrp,  address: data.wallet_xrp  || '' },
             sol:  { ...WALLET_META.sol,  address: data.wallet_sol  || '' },
             ltc:  { ...WALLET_META.ltc,  address: data.wallet_ltc  || '' },
         };

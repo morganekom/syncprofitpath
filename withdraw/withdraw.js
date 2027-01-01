@@ -40,7 +40,7 @@ let withdrawalDetails = {};     // holds saved details from settings
 
 const COIN_NAMES_WD = {
     btc: 'Bitcoin', eth: 'Ethereum', usdt: 'Tether',
-    bnb: 'BNB', sol: 'Solana', ltc: 'Litecoin'
+    bnb: 'BNB', sol: 'Solana', ltc: 'Litecoin', xrp: 'XRP'
 };
 
 
